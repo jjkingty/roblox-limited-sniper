@@ -16,6 +16,20 @@ BANNED_ASSET_TYPES = frozenset({18, 79})  # 18 = Classic Face, 79 = DynamicHead
 # Strict allowlist of non-face Classic Roblox wearable accessory AssetTypeIds (fail closed on unknown/gear/face)
 ALLOWED_CLASSIC_ASSET_TYPES = frozenset({8, 41, 42, 43, 44, 45, 46, 47})
 CLASSIC_LIMITED_RESTRICTIONS = frozenset({"Limited", "LimitedUnique"})
+# Filter low-desirability promo/filler items from unvalued classic candidates (never applied to valued demand>=2)
+JUNK_UNVALUED_KEYWORDS = (
+    "egg",
+    "noob assist",
+    "noob attack",
+    "chicken",
+    "gucci",
+    "nike",
+    "vans",
+    "nfl",
+    "nba",
+    "chipotle",
+    "nerf",
+)
 
 DEMAND_LABELS = {
     -1: "Unassigned",
@@ -42,6 +56,7 @@ class TargetItem:
     applied_discount_pct: float
     demand: int
     projected: bool
+    favorite_count: int = 0
     liquid_ok: bool = True
 
     @property
@@ -81,8 +96,8 @@ def compute_max_buy_price(
 ) -> tuple[int, int, float]:
     """
     Pre-calculates (clean_baseline, max_buy_price, applied_discount_pct).
-    High/Amazing demand (>=3) uses min_discount_pct (default 0.25).
-    Lower-demand items (<3, e.g. Normal=2) use lower_demand_discount_pct (default 0.30).
+    High/Amazing demand (>=3) uses min_discount_pct (default 0.18).
+    Normal/unvalued lower-demand items (<3) use lower_demand_discount_pct (default 0.22).
     """
     clean_baseline = compute_clean_baseline(rap, value, median_7d)
     if clean_baseline <= 0:
@@ -118,6 +133,11 @@ def is_eligible_classic_catalog_item(item: dict[str, Any]) -> tuple[bool, str]:
     return True, "ok"
 
 
+def _is_junk_unvalued_name(name: str) -> bool:
+    lowered = name.lower()
+    return any(kw in lowered for kw in JUNK_UNVALUED_KEYWORDS)
+
+
 def filter_rolimons_candidates(
     raw_items: dict[str, list[Any]],
     config: SniperConfig,
@@ -125,12 +145,14 @@ def filter_rolimons_candidates(
 ) -> tuple[dict[int, dict[str, Any]], dict[str, int]]:
     """
     Pure Rolimon's pre-filter (zero network calls):
-    excludes projected items, enforces min_demand, and computes initial clean baselines.
+    - Excludes projected items and explicitly excluded IDs.
+    - Tier 1: All valued classics meeting demand >= config.min_demand within [min_baseline_value, max_baseline_value].
+    - Tier 2 (if include_liquid_unvalued=True): Clean unvalued classics (demand == -1) within
+      [min_baseline_value, max_unvalued_baseline], later ranked by Roblox favoriteCount & verified 7d volume.
     """
     excluded_set = set(config.excluded_asset_ids)
-    liquid_unvalued_set = set(config.liquid_unvalued_ids)
     candidates: dict[int, dict[str, Any]] = {}
-    stats = {"projected": 0, "demand": 0, "range": 0, "excluded": 0}
+    stats = {"projected": 0, "demand": 0, "range": 0, "excluded": 0, "junk": 0}
 
     for asset_id_str, meta in raw_items.items():
         asset_id = int(asset_id_str)
@@ -152,9 +174,13 @@ def filter_rolimons_candidates(
             continue
 
         meets_demand = demand >= config.min_demand
-        meets_liquid_fallback = config.include_liquid_unvalued and (asset_id in liquid_unvalued_set)
-        if not meets_demand and not meets_liquid_fallback:
+        is_unvalued_candidate = config.include_liquid_unvalued and demand == -1
+        if not meets_demand and not is_unvalued_candidate:
             stats["demand"] += 1
+            continue
+
+        if is_unvalued_candidate and _is_junk_unvalued_name(name):
+            stats["junk"] += 1
             continue
 
         snap = liquidity_snapshot.get(asset_id) if liquidity_snapshot else None
@@ -176,9 +202,14 @@ def filter_rolimons_candidates(
         if config.min_baseline_value is not None and clean_baseline < config.min_baseline_value:
             stats["range"] += 1
             continue
-        if config.max_baseline_value is not None and clean_baseline > config.max_baseline_value:
-            stats["range"] += 1
-            continue
+        if meets_demand:
+            if config.max_baseline_value is not None and clean_baseline > config.max_baseline_value:
+                stats["range"] += 1
+                continue
+        else:
+            if clean_baseline > config.max_unvalued_baseline:
+                stats["range"] += 1
+                continue
 
         candidates[asset_id] = {
             "asset_id": asset_id,
@@ -192,6 +223,7 @@ def filter_rolimons_candidates(
             "applied_discount_pct": applied_discount,
             "demand": demand,
             "projected": projected,
+            "is_valued_tier": meets_demand,
         }
 
     return candidates, stats
@@ -202,13 +234,16 @@ async def fetch_classic_allowlist(
     config: SniperConfig,
     *,
     liquidity_snapshot: dict[int, tuple[int, int]] | None = None,
+    catalog_meta_cache: dict[int, dict[str, Any]] | None = None,
 ) -> dict[int, TargetItem]:
     """
     Builds the pre-computed in-memory Classic Limited allowlist:
-    1. Fetches Rolimon's itemdetails and removes projected / low-demand traps.
-    2. Verifies every candidate via Roblox catalog metadata to strictly allow ONLY
-       official Roblox-created Classic Limited non-face wearables (fail closed).
-    3. Pre-computes spike-resistant max_buy_price for zero-overhead hot-loop checks.
+    1. Fetches Rolimon's itemdetails and removes projected / low-demand / junk traps.
+    2. Verifies candidates via Roblox catalog metadata (cached across 10m refreshes so
+       steady-state rebuilds make 0 extra catalog calls) to strictly allow ONLY official
+       Roblox-created Classic Limited non-face wearables (fail closed).
+    3. Keeps ALL eligible valued classics (demand >= min_demand) + fills remaining slots
+       up to config.max_targets with the highest-favorite classic unvalued wearables.
     """
     resp = await client.public_request("GET", ROLIMONS_ITEM_DETAILS_URL)
     if resp.status != 200 or not isinstance(resp.data, dict) or not resp.data.get("success"):
@@ -221,67 +256,109 @@ async def fetch_classic_allowlist(
         log.warning("No Rolimons candidates matched current filters.")
         return {}
 
-    cand_ids = list(candidates.keys())
-    targets: dict[int, TargetItem] = {}
-    rejected_catalog: dict[str, int] = {}
+    meta_cache = catalog_meta_cache if catalog_meta_cache is not None else {}
+    missing_ids = [aid for aid in candidates if aid not in meta_cache]
 
-    for i in range(0, len(cand_ids), config.batch_size):
+    for i in range(0, len(missing_ids), config.batch_size):
         if client.is_challenge_paused():
             raise RuntimeError(f"Catalog verification halted: {client.challenge_reason}")
 
-        chunk = cand_ids[i : i + config.batch_size]
+        chunk = missing_ids[i : i + config.batch_size]
         payload = {"items": [{"itemType": "Asset", "id": aid} for aid in chunk]}
         cat_resp = await client.roblox_request(
             "POST",
             CATALOG_DETAILS_URL,
             json_body=payload,
             require_csrf=True,
+            retry_disconnect=True,
         )
         if cat_resp.status != 200 or not isinstance(cat_resp.data, dict):
             raise RuntimeError(f"Catalog allowlist verification failed (HTTP {cat_resp.status})")
 
-        for item in cat_resp.data.get("data", []):
-            aid = item.get("id")
-            if aid not in candidates:
+        returned_map = {it["id"]: it for it in cat_resp.data.get("data", []) if "id" in it}
+        for aid in chunk:
+            it = returned_map.get(aid)
+            if not it:
+                meta_cache[aid] = {"eligible": False, "reason": "missing_from_catalog"}
                 continue
+            ok, reason = is_eligible_classic_catalog_item(it)
+            meta_cache[aid] = {
+                "eligible": ok,
+                "reason": reason,
+                "assetType": int(it["assetType"]) if ok else None,
+                "collectibleItemId": str(it.get("collectibleItemId") or ""),
+                "favoriteCount": int(it.get("favoriteCount") or 0),
+            }
 
-            ok, reason = is_eligible_classic_catalog_item(item)
-            if not ok:
-                rejected_catalog[reason] = rejected_catalog.get(reason, 0) + 1
-                continue
+        if i + config.batch_size < len(missing_ids):
+            await asyncio.sleep(0.45)
 
-            collectible_item_id = str(item.get("collectibleItemId") or "")
-            cand = candidates[aid]
-            vol_7d = cand["vol_7d"]
-            liquid_ok = True if vol_7d is None else (vol_7d >= config.min_sales_7d)
+    valued_targets: list[TargetItem] = []
+    unvalued_targets: list[TargetItem] = []
+    rejected_catalog: dict[str, int] = {}
 
-            targets[aid] = TargetItem(
-                asset_id=aid,
-                name=cand["name"],
-                asset_type=int(item["assetType"]),
-                collectible_item_id=collectible_item_id,
-                rap=cand["rap"],
-                value=cand["value"],
-                median_7d=cand["median_7d"],
-                vol_7d=vol_7d,
-                clean_baseline=cand["clean_baseline"],
-                max_buy_price=cand["max_buy_price"],
-                applied_discount_pct=cand["applied_discount_pct"],
-                demand=cand["demand"],
-                projected=False,
-                liquid_ok=liquid_ok,
-            )
+    for aid, cand in candidates.items():
+        meta = meta_cache.get(aid)
+        if not meta or not meta.get("eligible"):
+            reason = meta["reason"] if meta else "missing_from_catalog"
+            rejected_catalog[reason] = rejected_catalog.get(reason, 0) + 1
+            continue
 
-        if i + config.batch_size < len(cand_ids):
-            await asyncio.sleep(0.5)
+        favs = int(meta.get("favoriteCount") or 0)
+        vol_7d = cand["vol_7d"]
+        is_valued_tier = cand["is_valued_tier"]
+
+        if not is_valued_tier and favs < config.min_unvalued_favorites:
+            rejected_catalog["low_favorites"] = rejected_catalog.get("low_favorites", 0) + 1
+            continue
+
+        # Valued classics (demand>=2) are immediately active; unvalued classics activate
+        # as soon as background pre-warming verifies 7d sales >= min_sales_7d & 7d median.
+        if vol_7d is None:
+            liquid_ok = is_valued_tier
+        else:
+            liquid_ok = vol_7d >= config.min_sales_7d
+
+        item_obj = TargetItem(
+            asset_id=aid,
+            name=cand["name"],
+            asset_type=int(meta["assetType"]),
+            collectible_item_id=str(meta["collectibleItemId"]),
+            rap=cand["rap"],
+            value=cand["value"],
+            median_7d=cand["median_7d"],
+            vol_7d=vol_7d,
+            clean_baseline=cand["clean_baseline"],
+            max_buy_price=cand["max_buy_price"],
+            applied_discount_pct=cand["applied_discount_pct"],
+            demand=cand["demand"],
+            projected=False,
+            favorite_count=favs,
+            liquid_ok=liquid_ok,
+        )
+        if is_valued_tier:
+            valued_targets.append(item_obj)
+        else:
+            unvalued_targets.append(item_obj)
+
+    # Sort valued by demand desc then favorites desc; unvalued by favorites desc
+    valued_targets.sort(key=lambda t: (t.demand, t.favorite_count), reverse=True)
+    unvalued_targets.sort(key=lambda t: t.favorite_count, reverse=True)
+
+    remaining_slots = max(0, config.max_targets - len(valued_targets))
+    selected = valued_targets + unvalued_targets[:remaining_slots]
+    targets = {t.asset_id: t for t in selected}
 
     log.info(
-        "Built Classic Allowlist: %d eligible targets from %d Rolimons candidates "
-        "(excluded projected=%d, catalog_filtered=%s) [%0.1f ms]",
+        "Built Classic Allowlist: %d targets (%d valued + %d top unvalued by favs) "
+        "from %d Rolimons candidates (projected=%d, junk=%d, new_meta_fetched=%d) [%0.1f ms]",
         len(targets),
+        len(valued_targets),
+        min(len(unvalued_targets), remaining_slots),
         len(candidates),
         roli_stats["projected"],
-        rejected_catalog or "none",
+        roli_stats["junk"],
+        len(missing_ids),
         resp.elapsed_ms,
     )
     return targets

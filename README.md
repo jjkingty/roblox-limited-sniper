@@ -23,7 +23,7 @@
   - Strictly requires Roblox official creator (`creatorTargetId == 1`) + `Limited` / `LimitedUnique` (**zero UGC limiteds**).
   - Hard-bans Faces (`AssetTypeId 18`), Dynamic Heads (`79`), Gears (`19`), and fails closed on any unknown `AssetTypeId`.
   - Drops all Rolimon's `projected` items and enforces configurable minimum demand (`MIN_DEMAND=2` Normal+).
-- **📉 Anti-RAP-Spike Valuation Math** — Computes each item's spike-resistant baseline as `min(rolimons_value, min(rap, median_7d))` and applies tiered discounts (`MIN_DISCOUNT_PCT=0.25` for High/Amazing demand, `LOWER_DEMAND_DISCOUNT_PCT=0.30` for lower-demand items).
+- **📉 Anti-RAP-Spike Valuation Math** — Computes each item's spike-resistant baseline as `min(rolimons_value, min(rap, median_7d))` and applies tiered discounts (`MIN_DISCOUNT_PCT=0.18` for High/Amazing valued classics, `LOWER_DEMAND_DISCOUNT_PCT=0.22` for Normal valued & proven-liquid unvalued classics).
 - **🧪 Safe Dry-Run & Discord Webhooks** — Starts in `DRY_RUN=true` by default: runs the full live detection loop, logs every qualifying deal to `deals.log` with Value, RAP, % discount, and detection latency (ms), and optionally pings Discord without calling the purchase endpoint.
 - **🚦 Rate-Limit & Challenge Protection** — Coexists safely alongside separate Trade Bots on the same IP with clean `429` backoff, per-listing cooldowns, and **immediate pause** (zero blind retries) on any `blocksession`, `rblx-challenge-*` header, or `401` response.
 - **🖥️ One-Click Windows Launchers** — Includes both a live-status terminal launcher (`start_sniper.bat`) and silent background runners (`start_background.bat`, `view_logs.bat`, `stop_background.bat`).
@@ -92,16 +92,19 @@ MAX_PRICE_PER_SNIPE=6500
 MAX_SPEND_PER_SESSION=13500
 
 # Profitability & Allowlist Filters
-MIN_DISCOUNT_PCT=0.25
-LOWER_DEMAND_DISCOUNT_PCT=0.30
+MIN_DISCOUNT_PCT=0.18
+LOWER_DEMAND_DISCOUNT_PCT=0.22
 MIN_DEMAND=2
-MIN_SALES_7D=5
-INCLUDE_LIQUID_UNVALUED=false
-MIN_BASELINE_VALUE=800
-MAX_BASELINE_VALUE=20000
+MIN_SALES_7D=7
+INCLUDE_LIQUID_UNVALUED=true
+MAX_TARGETS=240
+MIN_UNVALUED_FAVORITES=4000
+MIN_BASELINE_VALUE=1000
+MAX_BASELINE_VALUE=25000
+MAX_UNVALUED_BASELINE=9500
 
 # Rate-Limit & Challenge Safety
-POLL_INTERVAL_SECONDS=1.5
+POLL_INTERVAL_SECONDS=1.6
 REQUEST_TIMEOUT_SECONDS=8.0
 CHALLENGE_PAUSE_SECONDS=600
 ```
@@ -131,12 +134,13 @@ CHALLENGE_PAUSE_SECONDS=600
 | `MIN_ROBUX_RESERVE` | `3700` | Protected balance floor — refuses any live buy leaving less than this |
 | `MAX_PRICE_PER_SNIPE` | `6500` | Maximum Robux allowed on a single item purchase |
 | `MAX_SPEND_PER_SESSION` | `13500` | Hard cumulative Robux cap per session |
-| `MIN_DISCOUNT_PCT` | `0.25` | Minimum discount (`25%`) for High/Amazing demand (`>= 3`) items |
-| `LOWER_DEMAND_DISCOUNT_PCT` | `0.30` | Deeper discount (`30%`) required for Normal/lower-demand (`< 3`) items |
-| `MIN_DEMAND` | `2` | Rolimon's minimum demand (`2=Normal`, `3=High`, `4=Amazing`) |
-| `MIN_SALES_7D` | `5` | Minimum 7-day sales volume (checked via background pre-warmer) |
-| `INCLUDE_LIQUID_UNVALUED` | `false` | Optionally merge curated high-liquidity unvalued classic wearables (`liquid_targets.py`) |
-| `POLL_INTERVAL_SECONDS` | `1.5` | Delay between catalog sweeps (safe for sharing an IP with a Trade Bot) |
+| `MIN_DISCOUNT_PCT` | `0.18` | Minimum discount (`18%` off clean baseline, ~`23–28%` off Value) for High/Amazing demand (`>= 3`) |
+| `LOWER_DEMAND_DISCOUNT_PCT` | `0.22` | Deeper discount (`22%`) for Normal valued & proven-liquid unvalued classics (`< 3`) |
+| `MIN_DEMAND` | `2` | Rolimon's minimum demand for valued tier (`2=Normal`, `3=High`, `4=Amazing`) |
+| `MIN_SALES_7D` | `7` | Minimum 7-day sales volume (verified in background before unvalued classics activate) |
+| `INCLUDE_LIQUID_UNVALUED` | `true` | Dynamically adds top classic unvalued wearables by favorites (up to `MAX_TARGETS`) |
+| `MAX_TARGETS` | `240` | Maximum allowlisted targets (fits cleanly into 2 fast 120-item catalog batches) |
+| `POLL_INTERVAL_SECONDS` | `1.6` | Delay between catalog sweeps (safe for sharing an IP with a Trade Bot) |
 | `CHALLENGE_PAUSE_SECONDS` | `600` | Immediate cooldown if Roblox returns `blocksession` or a challenge header |
 
 ---

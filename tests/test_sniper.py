@@ -216,6 +216,28 @@ class AllowlistFilterTests(unittest.TestCase):
         self.assertEqual(stats["projected"], 1)
         self.assertEqual(stats["demand"], 2)
 
+    def test_include_liquid_unvalued_filters_junk_names_but_keeps_clean_wearables(self) -> None:
+        cfg = SniperConfig(
+            roblosecurity="dummy",
+            min_demand=2,
+            min_discount_pct=0.18,
+            lower_demand_discount_pct=0.22,
+            max_price_per_snipe=6_500,
+            include_liquid_unvalued=True,
+            min_baseline_value=1_000,
+            max_unvalued_baseline=9_500,
+        )
+        raw = {
+            "20573078": ["Shaggy", "", 1580, -1, 1580, -1, -1, -1, -1, -1],
+            "904518348": ["Noob Assist: S'mores Snacker", "", 1259, -1, 1259, -1, -1, -1, -1, -1],
+            "9990001": ["Faberge Egg of Testing", "", 2500, -1, 2500, -1, -1, -1, -1, -1],
+        }
+        cands, stats = filter_rolimons_candidates(raw, cfg)
+        self.assertIn(20573078, cands)
+        self.assertNotIn(904518348, cands)
+        self.assertNotIn(9990001, cands)
+        self.assertEqual(stats["junk"], 2)
+
 
 class MaxBuyPriceMathTests(unittest.TestCase):
     def test_anti_rap_spike_and_tiered_discounts(self) -> None:

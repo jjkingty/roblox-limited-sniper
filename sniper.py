@@ -98,6 +98,8 @@ class LimitedSniper:
 
         # Pre-computed in-memory allowlist (rebuilt on background 10m timer)
         self.targets: dict[int, TargetItem] = {}
+        # Persistent catalog metadata cache (asset_id -> verified classic metadata) across 10m refreshes
+        self._catalog_meta_cache: dict[int, dict[str, Any]] = {}
         self.session_spent: int = 0
         self._spend_lock = asyncio.Lock()
         self._in_flight: set[int] = set()
@@ -167,6 +169,7 @@ class LimitedSniper:
             self.client,
             self.config,
             liquidity_snapshot=self._liquidity_snapshot(),
+            catalog_meta_cache=self._catalog_meta_cache,
         )
         if new_targets:
             self.targets = new_targets
@@ -305,6 +308,13 @@ class LimitedSniper:
             ]
 
             if uncached:
+                # Prioritize unvalued items with the highest favoriteCount first so the
+                # hottest liquid wearables (Shaggy, Snow Leopard Fedora, Hockey Mask, etc.)
+                # verify and enter the active poll batches within the first 1-2 minutes.
+                uncached.sort(
+                    key=lambda t: (t.demand < self.config.min_demand, t.favorite_count),
+                    reverse=True,
+                )
                 target = uncached[0]
                 try:
                     await self._fetch_resale_median_background(target, force=False)
@@ -378,11 +388,13 @@ class LimitedSniper:
             return
 
         active_targets = sum(1 for t in self.targets.values() if t.liquid_ok)
+        warming = sum(1 for t in self.targets.values() if t.asset_id not in self._liquidity_cache)
+        warm_note = f" (warming {warming})" if warming > 0 else ""
         bal_str = f"{self.client.robux_balance:,} R$" if self.client.robux_balance is not None else "unknown"
         status_line = (
             f"[{mode_tag}] Reserve: {self.config.min_robux_reserve:,} R$ | "
             f"Max/Snipe: {self.config.max_price_per_snipe:,} R$ | "
-            f"Bal: {bal_str} | Targets: {active_targets}/{len(self.targets)} | "
+            f"Bal: {bal_str} | Targets: {active_targets}/{len(self.targets)}{warm_note} | "
             f"Checks/sec: {checks_per_sec:.1f} ({sweeps_per_sec:.2f} sweeps/s) | "
             f"Last: {self._last_poll_ms:.0f} ms"
         )
