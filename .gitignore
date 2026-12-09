@@ -1,0 +1,21 @@
+# Secrets & Local Configuration (NEVER commit!)
+.env
+*.env.local
+
+# Runtime Logs & PID Locks
+deals.log
+sniper.log*
+sniper.pid
+
+# Python Virtual Environment & Cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local Editor & Personal Handoff Notes
+.vscode/
+ANTIGRAVITY_CHAT_EXPORT.md
+.DS_Store
+Thumbs.db
