@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="discord_hub/assets/server_banner.jpg" alt="Roblox Classic Limited Sniper Banner" width="100%" />
+
 # 🎯 Roblox Classic Limited Sniper
 
 **Free, open-source async Python Roblox Limited Sniper powered by Rolimon's anti-RAP-spike valuation — built for safety, zero projected traps, and instant zero-cookie Discord deal alerts.**
