@@ -47,9 +47,9 @@ class SniperConfig:
 
     # Mode & NON-NEGOTIABLE Financial Guardrails
     dry_run: bool = field(default_factory=lambda: _env_bool("DRY_RUN", True))
-    min_robux_reserve: int = field(default_factory=lambda: _env_int("MIN_ROBUX_RESERVE", 3_700))
-    max_price_per_snipe: int = field(default_factory=lambda: _env_int("MAX_PRICE_PER_SNIPE", 6_500))
-    max_spend_per_session: int = field(default_factory=lambda: _env_int("MAX_SPEND_PER_SESSION", 13_500))
+    min_robux_reserve: int = field(default_factory=lambda: _env_int("MIN_ROBUX_RESERVE", 0))
+    max_price_per_snipe: int = field(default_factory=lambda: _env_int("MAX_PRICE_PER_SNIPE", 5_000))
+    max_spend_per_session: int = field(default_factory=lambda: _env_int("MAX_SPEND_PER_SESSION", 10_000))
 
     # Profitability & Trap Filters (Pre-computed in background allowlist)
     min_discount_pct: float = field(default_factory=lambda: _env_discount("MIN_DISCOUNT_PCT", 0.18))
@@ -95,8 +95,15 @@ class SniperConfig:
     pid_file_path: str = "sniper.pid"
 
     def validate(self) -> None:
-        if not self.roblosecurity:
-            raise ValueError("ROBLOSECURITY is missing from .env")
+        if (
+            not self.roblosecurity
+            or "PASTE-YOUR-COOKIE-HERE" in self.roblosecurity
+            or self.roblosecurity.endswith("...")
+        ):
+            raise ValueError(
+                "ROBLOSECURITY is missing or still set to the placeholder in .env. "
+                "Open .env, paste your real .ROBLOSECURITY cookie, save, and restart."
+            )
         if self.min_robux_reserve < 0:
             raise ValueError("MIN_ROBUX_RESERVE cannot be negative")
         if self.max_price_per_snipe <= 0:

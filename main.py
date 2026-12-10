@@ -161,3 +161,6 @@ if __name__ == "__main__":
         asyncio.run(run())
     except KeyboardInterrupt:
         pass
+    except (ValueError, RuntimeError) as exc:
+        print(f"\n[SETUP / STARTUP ERROR] {exc}\n", file=sys.stderr)
+        sys.exit(1)

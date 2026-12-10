@@ -2,6 +2,18 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
+if not exist ".venv\Scripts\pythonw.exe" (
+    echo [SETUP NEEDED] Run start_sniper.bat once first to install dependencies and set up .env.
+    pause
+    exit /b 1
+)
+
+if not exist ".env" (
+    echo [SETUP NEEDED] Run start_sniper.bat once first to create and configure .env.
+    pause
+    exit /b 1
+)
+
 if exist sniper.pid (
     set /p EXISTING_PID=<sniper.pid
     if not "!EXISTING_PID!"=="" (
@@ -16,6 +28,6 @@ if exist sniper.pid (
 )
 
 start "" "%~dp0.venv\Scripts\pythonw.exe" -u "%~dp0main.py"
-echo Roblox Sniper started silently in the background (no window will stay open).
+echo Roblox Sniper started silently in the background ^(no window will stay open^).
 echo Run view_logs.bat anytime to check status/deals, or stop_background.bat to stop it.
 timeout /t 2 >NUL
