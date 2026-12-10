@@ -68,9 +68,9 @@ class DiscordHubConfig:
         default_factory=lambda: _env_float("HUB_FREE_ALERT_DELAY_SECONDS", 90.0)
     )
     feed_poll_interval_seconds: float = field(
-        default_factory=lambda: _env_float("HUB_POLL_INTERVAL_SECONDS", 4.0)
+        default_factory=lambda: _env_float("HUB_POLL_INTERVAL_SECONDS", 12.0)
     )
-    feed_batch_stagger_seconds: float = 0.6
+    feed_batch_stagger_seconds: float = 1.5
     feed_allowlist_refresh_seconds: int = 600
     feed_min_discount_pct: float = field(
         default_factory=lambda: _env_discount("HUB_MIN_DISCOUNT_PCT", 0.18)

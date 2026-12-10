@@ -21,5 +21,8 @@ __pycache__/
 .vscode/
 ANTIGRAVITY_CHAT_EXPORT.md
 MARKETING_KIT.md
+video_inbox/
+video_exports/
+youtube_launch_pack/
 .DS_Store
 Thumbs.db

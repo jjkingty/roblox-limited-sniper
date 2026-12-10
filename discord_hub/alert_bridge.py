@@ -213,6 +213,8 @@ class ZeroCookieAlertBridge:
         self._targets: dict[int, PublicTarget] = {}
         self._catalog_meta_cache: dict[int, dict[str, Any]] = {}
         self._price_cooldowns: dict[int, tuple[int, float]] = {}
+        self._backoff_until: float = 0.0
+        self._429_streak: int = 0
         self._stop_event = asyncio.Event()
         self._runner_task: asyncio.Task[Any] | None = None
 
@@ -262,9 +264,12 @@ class ZeroCookieAlertBridge:
 
     async def _guest_post_catalog(self, asset_ids: list[int]) -> tuple[int, Any]:
         assert self._session is not None
+        if time.monotonic() < self._backoff_until:
+            return 429, {}
+
         payload = {"items": [{"itemType": "Asset", "id": aid} for aid in asset_ids]}
 
-        for attempt in range(3):
+        for attempt in range(2):
             headers = {"X-CSRF-TOKEN": self._guest_csrf} if self._guest_csrf else {}
             try:
                 async with self._session.post(CATALOG_DETAILS_URL, json=payload, headers=headers) as resp:
@@ -272,11 +277,17 @@ class ZeroCookieAlertBridge:
                         self._guest_csrf = resp.headers["x-csrf-token"]
                         continue
                     if resp.status == 429:
+                        self._429_streak += 1
                         retry_after = resp.headers.get("Retry-After") or resp.headers.get("retry-after")
-                        delay = float(retry_after) if retry_after and retry_after.replace(".", "", 1).isdigit() else 5.0 * (attempt + 1)
-                        log.warning("Zero-cookie catalog HTTP 429 — backing off %.1fs", delay)
-                        await asyncio.sleep(min(delay, 30.0))
-                        continue
+                        if retry_after and retry_after.replace(".", "", 1).isdigit():
+                            delay = max(float(retry_after), 15.0)
+                        else:
+                            delay = min(15.0 * (2 ** (self._429_streak - 1)), 60.0)
+                        self._backoff_until = time.monotonic() + delay
+                        log.warning("Zero-cookie catalog HTTP 429 — cooling down %.1fs (streak=%d)", delay, self._429_streak)
+                        return 429, {}
+                    if resp.status == 200:
+                        self._429_streak = 0
                     try:
                         data = await resp.json(content_type=None)
                     except Exception:
@@ -367,7 +378,7 @@ class ZeroCookieAlertBridge:
                     "favoriteCount": int(it.get("favoriteCount") or 0),
                 }
             if i + 120 < len(missing_ids):
-                await asyncio.sleep(0.5)
+                await asyncio.sleep(1.5)
 
         valued_list: list[PublicTarget] = []
         unvalued_list: list[PublicTarget] = []
@@ -413,7 +424,7 @@ class ZeroCookieAlertBridge:
         return len(self._targets)
 
     async def poll_once(self) -> int:
-        if not self._targets:
+        if not self._targets or time.monotonic() < self._backoff_until:
             return 0
 
         ids = list(self._targets.keys())
@@ -421,7 +432,7 @@ class ZeroCookieAlertBridge:
         now_mono = time.monotonic()
 
         for i in range(0, len(ids), 120):
-            if self._stop_event.is_set():
+            if self._stop_event.is_set() or time.monotonic() < self._backoff_until:
                 break
             chunk = ids[i : i + 120]
             try:
@@ -430,6 +441,8 @@ class ZeroCookieAlertBridge:
                 log.warning("Zero-cookie batch poll error (%s): %s", type(exc).__name__, str(exc) or "timeout")
                 continue
 
+            if status == 429:
+                break
             if status != 200 or not isinstance(data, dict):
                 continue
 
@@ -490,8 +503,9 @@ class ZeroCookieAlertBridge:
             except Exception as exc:
                 log.warning("Zero-cookie sweep error (%s): %s", type(exc).__name__, exc)
 
+            wait_s = max(self.config.feed_poll_interval_seconds, self._backoff_until - time.monotonic())
             try:
-                await asyncio.wait_for(self._stop_event.wait(), timeout=self.config.feed_poll_interval_seconds)
+                await asyncio.wait_for(self._stop_event.wait(), timeout=wait_s)
                 break
             except asyncio.TimeoutError:
                 pass
