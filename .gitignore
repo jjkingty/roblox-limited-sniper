@@ -2,10 +2,13 @@
 .env
 *.env.local
 
-# Runtime Logs & PID Locks
+# Runtime Logs, SQLite Databases & PID Locks
 deals.log
 sniper.log*
 sniper.pid
+discord_hub/data/
+*.db
+*.db-journal
 
 # Python Virtual Environment & Cache
 .venv/
@@ -14,8 +17,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Local Editor & Personal Handoff Notes
+# Local Editor, Personal Handoff & Private Marketing Notes
 .vscode/
 ANTIGRAVITY_CHAT_EXPORT.md
+MARKETING_KIT.md
 .DS_Store
 Thumbs.db

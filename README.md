@@ -2,26 +2,52 @@
 
 # 🎯 Roblox Classic Limited Sniper
 
-**Free, open-source async Python sniper for Classic Roblox Limiteds — built for everyday players, safe guardrails, and zero RAP-trap buys.**
+**Free, open-source async Python Roblox Limited Sniper powered by Rolimon's anti-RAP-spike valuation — built for safety, zero projected traps, and instant zero-cookie Discord deal alerts.**
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![AsyncIO & aiohttp](https://img.shields.io/badge/Async-aiohttp-2C5BB4?style=for-the-badge&logo=aiohttp&logoColor=white)](https://docs.aiohttp.org/)
 [![Roblox Collectibles API](https://img.shields.io/badge/Roblox-Collectibles%20API-00A2FF?style=for-the-badge&logo=roblox&logoColor=white)](https://www.roblox.com/)
+[![Discord Live Alerts](https://img.shields.io/badge/Discord-Zero--Cookie%20Live%20Alerts-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/c2DYymwyMC)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 
-*Plug-and-play Windows launcher · Hard Robux reserve floor · Classic-only non-UGC/non-face filter · Anti-projected & anti-RAP-spike math · Safe Dry-Run & Discord alerts*
+*Plug-and-play Windows launcher · Hard Robux reserve floor · Classic-only non-UGC/non-face filter · Anti-projected & anti-RAP-spike math · Zero-cookie Discord live alerts*
 
 </div>
 
 ---
 
-## 🔒 Open-Source & Safe to Verify
+## 🔍 60-Second Security Audit
 
-Never paste your `.ROBLOSECURITY` cookie into a program without checking what it does first. This project is **100% open source** and small enough to audit in 2 minutes:
+Never paste a `.ROBLOSECURITY` cookie into any tool without auditing it yourself. This repository is **100% open source**, unobfuscated, and verifiable in under 60 seconds:
 
-- Your cookie is read **only** from your local `.env` file ([config.py](config.py)) and sent **only** to official `*.roblox.com` endpoints in [client.py](client.py).
-- The only other network requests are public read-only calls to `api.rolimons.com` (no cookie sent) and your own optional `DISCORD_WEBHOOK_URL` (no cookie sent).
-- Starts in **`DRY_RUN=true`** by default—**zero Robux can be spent** until you manually edit `.env` and change `DRY_RUN=false`.
+1. **Where `.ROBLOSECURITY` is read:** Exactly **one** place — [`config.py` (line 45)](config.py#L45), loaded strictly from your local `.env` file.
+2. **Where `.ROBLOSECURITY` is sent:** Attached **only** to `self._roblox_session` in [`client.py` (lines 133–142)](client.py#L133-L142), which communicates exclusively with official Roblox endpoints (`users.roblox.com`, `economy.roblox.com`, `catalog.roblox.com`, and `apis.roblox.com`).
+3. **Public requests are completely isolated:** Rolimon's valuation lookups (`api.rolimons.com`) and optional Discord webhooks use a **separate cookie-free session** (`self._public_session`, [`client.py` lines 143–150](client.py#L143-L150)).
+4. **Want live deals with ZERO cookies at all?** Join our **[Discord Live Alerts Hub](https://discord.gg/c2DYymwyMC)** — both the free delayed feed and Sniper Pro instant alerts run on **100% unauthenticated public market data** and never ask for a Roblox cookie.
+
+---
+
+## 🆓 Free Open-Source vs. ⚡ Discord Sniper Pro (How Upgrades Work)
+
+Everything you need to run the sniper yourself—plus a free zero-cookie alert feed—is **100% free and open source**. Optional Robux upgrades exist strictly for traders who want **instant 0-second zero-cookie Discord pings**, **custom watchlists**, or **1-on-1 setup help**:
+
+| Feature | 🆓 Free Tier (Always Free) | ⚡ Discord Sniper Pro |
+| :--- | :---: | :---: |
+| Full open-source local Python auto-sniper (GitHub) | ✅ Free Forever | ✅ Included |
+| Hard Robux reserve floor & per-snipe caps | ✅ Free Forever | ✅ Included |
+| Classic-only, anti-UGC, anti-Face & anti-projected filter | ✅ Free Forever | ✅ Included |
+| Zero-cookie Discord deal alerts | ⏱️ Free Delayed (`~90s` in `#free-deal-alerts`) | ⚡ **Instant (`0s` in `#pro-instant-alerts`)** |
+| Setup & threshold tuning support | 💬 Community (`#sniper-support`) | 🎯 **Priority support + 1-on-1 option** |
+| Custom classic item watchlist requests | — | ✅ Included |
+| Early access & bundle discount for **Trade Bot Suite** | 🔔 Waitlist (`#trade-bot-roadmap`) | 👑 **Priority early access** |
+
+### 💎 Optional Robux Tiers (No Third-Party Sites — No Cookies Ever)
+- **⚡ Sniper Pro — Monthly (`450 R$` / 30 days):** Instant `0s` alerts in `#pro-instant-alerts`, priority setup help, and custom classic watchlist requests.
+- **👑 Sniper Pro — Lifetime (`1,500 R$` one-time):** Permanent Sniper Pro access + early-bird discount when the Trade Bot Suite launches.
+- **🛠️ 1-on-1 Setup Service (`350 R$` one-time):** Hands-on help configuring `.env`, safety guardrails, thresholds, and live `DRY_RUN` verification.
+- **How to upgrade:** Join **[discord.gg/c2DYymwyMC](https://discord.gg/c2DYymwyMC)**, open `#pricing-and-upgrades` (or run `/upgrade`), pick your tier, and DM the server owner for manual Robux activation. *(Upgrades only ever need your public Roblox username — never a cookie.)*
+
+> **🤖 Coming Soon — Trade Bot Suite:** We're expanding this ecosystem with a modular **Classic Limited Trade Bot + Rolimon's Auto-Ads** suite designed to upgrade the limiteds you snipe. Join **[discord.gg/c2DYymwyMC](https://discord.gg/c2DYymwyMC)** and click **Notify Me** in `#trade-bot-roadmap` to claim the Waitlist role.
 
 ---
 
@@ -30,7 +56,7 @@ Never paste your `.ROBLOSECURITY` cookie into a program without checking what it
 ### Step 1 — Install Python
 Download and install **Python 3.11+** from **[python.org/downloads](https://www.python.org/downloads/)**.
 > [!IMPORTANT]
-> On the very first screen of the Python installer, make sure you check **"Add python.exe to PATH"** at the bottom!
+> On the first screen of the Python installer, make sure you check **"Add python.exe to PATH"** at the bottom!
 
 ### Step 2 — Download This Project
 1. Click the green **`<> Code`** button at the top of this page and click **`Download ZIP`**.
@@ -50,7 +76,7 @@ Download and install **Python 3.11+** from **[python.org/downloads](https://www.
 2. Press **`F12`** (or right-click the page → **Inspect**).
 3. Click the **Application** tab at the top (click `>>` if hidden).
 4. In the left sidebar, expand **Cookies** → click `https://www.roblox.com`.
-5. Click **`.ROBLOSECURITY`**, copy the entire **Value** (including the `_|WARNING:-DO-NOT-SHARE-THIS.--...` part at the start), and paste it into `.env` right after `ROBLOSECURITY=`.
+5. Click **`.ROBLOSECURITY`**, copy the entire **Value** (including `_|WARNING:-DO-NOT-SHARE-THIS.--...`), and paste it into `.env` right after `ROBLOSECURITY=`.
 
 > [!CAUTION]
 > **NEVER share your `.ROBLOSECURITY` cookie or `.env` file with anyone**—not even in screenshots or DMs. Anyone with that cookie has full access to your account.
@@ -83,18 +109,19 @@ python -u main.py
   - Strictly requires Roblox official creator (`creatorTargetId == 1`) + `Limited` / `LimitedUnique` (**zero UGC limiteds**).
   - Hard-bans Faces (`AssetTypeId 18`), Dynamic Heads (`79`), Gears (`19`), promo/egg/filler junk, and fails closed on unknown `AssetTypeId`s.
   - Excludes all Rolimon's `projected` items and requires proven 7-day sales volume (`MIN_SALES_7D=7`).
-- **📉 Anti-RAP-Spike Math** — Computes each item's spike-resistant baseline as `min(rolimons_value, min(rap, median_7d))` and applies tiered discounts (`18%` off clean baseline for High/Amazing valued classics, `22%` off for Normal valued & proven-liquid unvalued classics).
-- **🧪 Safe Dry-Run & Discord Alerts** — Test freely with `DRY_RUN=true`: logs every deal it *would* have bought to `deals.log` (price, Value, RAP, % discount, latency) and optionally pings a Discord webhook.
+- **📉 Anti-RAP-Spike Valuation Math** — Computes each item's spike-resistant baseline as `min(rolimons_value, min(rap, median_7d))` and applies tiered discounts (`18%` off clean baseline for High/Amazing valued classics, `22%` off for Normal valued & proven-liquid unvalued classics).
+- **🧪 Safe Dry-Run & Discord Alerts** — Starts in `DRY_RUN=true`: logs every deal it *would* have bought to `deals.log` (price, Value, RAP, % discount, latency) and optionally pings a Discord webhook.
 - **🚦 Rate-Limit & Challenge Protection** — Clean `429` backoff plus **immediate pause** (zero blind retries) on any Roblox `blocksession`, `rblx-challenge-*` header, or `401` response.
 - **👻 Optional Hidden Background Mode (Windows):**
   - `start_sniper.bat` — visible terminal with live status bar (`DRY RUN / LIVE`, Reserve, Balance, Targets, Checks/sec)
   - `start_background.bat` — runs silently in the background with no open window (`pythonw.exe`)
   - `view_logs.bat` — checks running status, `deals.log`, and live `sniper.log`
   - `stop_background.bat` — cleanly stops the hidden background process
+  - `start_discord_hub.bat` — standalone launcher for self-hosting the optional `discord_hub/` community bot & zero-cookie deal alert feed (100% isolated from the local auto-buyer)
 
 ---
 
-## 🏗️ How It Works
+## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
@@ -104,7 +131,7 @@ flowchart LR
         L["Resale-Data Pre-Warmer\n7d Median + Volume + TLS Keep-Alive"] --> M
     end
 
-    subgraph HOT["Hot Detection & Snipe Path"]
+    subgraph HOT["Hot Detection & Snipe Path (Local Sniper)"]
         P["Catalog Batch Poller\n(120 items/POST, IPv4)"] --> C{"O(1) Allowlist\n+ Reserve Floor Check"}
         C -- "Deal Found" --> RS["GET /resellers\n(Pre-warmed TLS)"]
         RS --> G{"Exact Price\n+ Atomic Reserve Lock"}
@@ -142,8 +169,8 @@ flowchart LR
 Your 23 Rolimon's-valued classics start polling immediately on second 0. Over the first ~8 minutes, the background pre-warmer gently verifies 7-day sales volume (`>= 7`) and 7-day median prices for the top 217 unvalued wearables (starting with the most popular ones like *Shaggy* and *Snow Leopard Fedora*) so you never buy stale-RAP or dead items.
 
 **What kind of deals can this realistically catch on a home PC?**
-- **Realistic sweet spot:** **18%–30%+ deals** on classic liquid wearables (great for keeping, trading up, or feeding a Trade Bot without paying Roblox's 30% resale tax).
-- **Honest note on 50% "fat-finger" snipes:** Paid commercial snipers run US-East servers (`~10ms` ping) + huge rotating proxy pools polling `/resellers` directly. A free single-account home-PC sniper can occasionally catch a deep 30–40%+ drop during quiet hours, but its real strength is consistently catching clean **18–30%** deals that paid Robux-flipping bots ignore.
+- **Realistic sweet spot:** **18%–30%+ deals** on classic liquid wearables (ideal for keeping, trading up, or feeding a Trade Bot without paying Roblox's 30% resale tax).
+- **Honest note on 50% "fat-finger" snipes:** Paid commercial snipers run US-East servers (`~10ms` ping) + large rotating proxy pools polling `/resellers` directly. A free single-account home-PC sniper can occasionally catch a deep 30–40%+ drop during quiet hours, but its real edge is consistently catching clean **18–30%** deals that paid Robux-flipping bots ignore.
 
 **How do I turn on real buying once dry-run logs look good?**
 Open `.env`, double-check `MIN_ROBUX_RESERVE`, `MAX_PRICE_PER_SNIPE`, and `MAX_SPEND_PER_SESSION`, change `DRY_RUN=false`, save, and restart `start_sniper.bat`.

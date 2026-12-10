@@ -1,0 +1,91 @@
+{
+  "currency_label": "R$",
+  "payment_note": "All upgrades are handled manually via Robux. Select a tier below and DM the server owner with your chosen tier and Roblox username for activation.",
+  "tiers": [
+    {
+      "id": "free",
+      "name": "Free Tier",
+      "price_robux": 0,
+      "billing": "Free Forever",
+      "duration_days": null,
+      "role_name": null,
+      "purchasable": false,
+      "badge": "🆓",
+      "summary": "Open-source GitHub sniper + delayed zero-cookie alerts.",
+      "perks": [
+        "Full open-source local Python sniper on GitHub",
+        "Zero-cookie delayed alerts in #free-deal-alerts (~90s delay)",
+        "Community help in #sniper-support"
+      ]
+    },
+    {
+      "id": "sniper_pro_monthly",
+      "name": "Sniper Pro — Monthly",
+      "price_robux": 450,
+      "billing": "30 Days",
+      "duration_days": 30,
+      "role_name": "Sniper Pro",
+      "tier_key": "sniper_pro",
+      "purchasable": true,
+      "badge": "⚡",
+      "summary": "Instant 0s zero-cookie deal alerts + priority setup support.",
+      "perks": [
+        "Instant 0-second deal alerts in #pro-instant-alerts",
+        "Classic-only, anti-projected, anti-RAP-spike filtering",
+        "Priority setup & tuning help",
+        "Custom classic item watchlist requests"
+      ]
+    },
+    {
+      "id": "sniper_pro_lifetime",
+      "name": "Sniper Pro — Lifetime",
+      "price_robux": 1500,
+      "billing": "One-Time (Lifetime)",
+      "duration_days": 0,
+      "role_name": "Sniper Pro",
+      "tier_key": "sniper_pro",
+      "purchasable": true,
+      "badge": "👑",
+      "summary": "Permanent Sniper Pro access with zero monthly renewals.",
+      "perks": [
+        "Lifetime instant 0-second alerts in #pro-instant-alerts",
+        "Priority setup help & custom watchlist requests",
+        "Early-bird upgrade discount when the Trade Bot Suite launches"
+      ]
+    },
+    {
+      "id": "setup_service",
+      "name": "1-on-1 Setup Service",
+      "price_robux": 350,
+      "billing": "One-Time Session",
+      "duration_days": null,
+      "role_name": null,
+      "tier_key": "setup_service",
+      "purchasable": true,
+      "badge": "🛠️",
+      "summary": "Hands-on help getting your local sniper configured and tested.",
+      "perks": [
+        "Step-by-step .env & safety guardrail setup (reserve floor & caps)",
+        "Custom discount & budget threshold tuning for your bankroll",
+        "Live DRY_RUN verification & Windows background launcher setup"
+      ]
+    },
+    {
+      "id": "trade_bot_bundle",
+      "name": "Trade Bot Suite Bundle",
+      "price_robux": null,
+      "billing": "Coming Soon",
+      "duration_days": null,
+      "role_name": "Trade Bot VIP",
+      "tier_key": "trade_bot_vip",
+      "purchasable": false,
+      "badge": "🤖",
+      "summary": "Upcoming Trade Bot + Rolimon's Auto-Ads suite — click Notify Me in #trade-bot-roadmap!",
+      "perks": [
+        "Automated classic limited upgrade/downgrade trade engine",
+        "Rolimon's trade ad automation & value-gain analytics",
+        "Sniper Pro members get priority waitlist access & bundle pricing"
+      ]
+    }
+  ]
+}
