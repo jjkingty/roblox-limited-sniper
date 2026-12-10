@@ -26,7 +26,10 @@ def build_pricing_embed(tiers_data: dict[str, Any], owner_discord_id: int) -> di
     )
     embed = discord.Embed(
         title="💎 Upgrades & Robux Pricing",
-        description=f"{payment_note}\n\nOwner Contact: <@{owner_discord_id}>",
+        description=(
+            f"{payment_note}\n\n"
+            f"👑 **Owner & Creator (Official Payments Only):** <@{owner_discord_id}>"
+        ),
         color=discord.Color.from_rgb(245, 158, 11),
     )
 

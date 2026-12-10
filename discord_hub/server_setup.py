@@ -17,12 +17,13 @@ from discord_hub.ui_views import (
 
 log = logging.getLogger("discord_hub.setup")
 
-# Canonical role specs
-ROLE_SPECS: tuple[tuple[str, discord.Color], ...] = (
-    ("Sniper Pro", discord.Color.from_rgb(245, 158, 11)),          # Gold/Amber
-    ("Trade Bot VIP", discord.Color.from_rgb(139, 92, 246)),       # Violet (future Trade Bot)
-    ("Free Alerts", discord.Color.from_rgb(56, 189, 248)),         # Sky Blue
-    ("Trade Bot Waitlist", discord.Color.from_rgb(16, 185, 129)),  # Emerald
+# Canonical role specs: (name, color, hoist)
+ROLE_SPECS: tuple[tuple[str, discord.Color, bool], ...] = (
+    ("👑 Owner & Creator", discord.Color.from_rgb(234, 179, 8), True),    # Hoisted Gold — top of member list
+    ("Sniper Pro", discord.Color.from_rgb(245, 158, 11), True),            # Hoisted Amber — paid instant alerts
+    ("Trade Bot VIP", discord.Color.from_rgb(139, 92, 246), True),         # Hoisted Violet — future Trade Bot
+    ("Free Alerts", discord.Color.from_rgb(56, 189, 248), False),          # Sky Blue
+    ("Trade Bot Waitlist", discord.Color.from_rgb(16, 185, 129), False),   # Emerald
 )
 
 # Canonical channel layout grouped by category
@@ -78,12 +79,13 @@ class SetupSummary:
     messages_posted: list[str]
 
 
-def _build_welcome_embed(github_url: str) -> discord.Embed:
+def _build_welcome_embed(github_url: str, owner_discord_id: int) -> discord.Embed:
     embed = discord.Embed(
         title="👋 Welcome to the Roblox Classic Limited Hub",
         description=(
             "Welcome! This community is built around our **free, open-source Roblox Classic Limited Sniper**, "
             "**zero-cookie live deal alerts**, and our upcoming **Trade Bot Suite**.\n\n"
+            f"👑 **Owner & Creator:** <@{owner_discord_id}>\n"
             f"🔗 **Open-Source GitHub Repo:** {github_url}"
         ),
         color=discord.Color.from_rgb(37, 99, 235),
@@ -142,10 +144,13 @@ def _build_security_audit_embed(github_url: str) -> discord.Embed:
     return embed
 
 
-def _build_download_embed(github_url: str) -> discord.Embed:
+def _build_download_embed(github_url: str, owner_discord_id: int) -> discord.Embed:
     embed = discord.Embed(
         title="⬇️ Download & Quick Setup (Free Open-Source Sniper)",
-        description=f"Get the latest release straight from GitHub:\n**{github_url}**",
+        description=(
+            f"Built & maintained by **Owner & Creator** <@{owner_discord_id}>.\n"
+            f"Get the latest release straight from GitHub:\n**{github_url}**"
+        ),
         color=discord.Color.from_rgb(56, 189, 248),
     )
     embed.add_field(
@@ -219,7 +224,7 @@ async def run_idempotent_server_setup(
 
     # 1. Roles
     roles_by_name: dict[str, discord.Role] = {}
-    for role_name, color in ROLE_SPECS:
+    for role_name, color, hoist in ROLE_SPECS:
         existing = discord.utils.get(guild.roles, name=role_name)
         if existing is not None:
             roles_by_name[role_name] = existing
@@ -228,6 +233,7 @@ async def run_idempotent_server_setup(
             created = await guild.create_role(
                 name=role_name,
                 color=color,
+                hoist=hoist,
                 mentionable=False,
                 reason="Roblox Limited Hub /setup_server",
             )
@@ -241,6 +247,14 @@ async def run_idempotent_server_setup(
             owner_member = await guild.fetch_member(config.owner_discord_id)
         except Exception:
             owner_member = None
+
+    # Ensure the server owner holds the hoisted Owner & Creator badge role
+    owner_role = roles_by_name.get("👑 Owner & Creator")
+    if owner_member is not None and owner_role is not None and owner_role not in owner_member.roles:
+        try:
+            await owner_member.add_roles(owner_role, reason="Assign hoisted Owner & Creator role")
+        except discord.Forbidden:
+            pass
 
     bot_member = guild.me
     pro_role = roles_by_name["Sniper Pro"]
@@ -322,10 +336,10 @@ async def run_idempotent_server_setup(
 
     # 3. Initial Embeds & Persistent Interactive Views (idempotent — skip if bot already posted)
     initial_posts: list[tuple[str, discord.Embed, discord.ui.View | None]] = [
-        ("welcome-and-rules", _build_welcome_embed(config.github_repo_url), free_alerts_view),
+        ("welcome-and-rules", _build_welcome_embed(config.github_repo_url, config.owner_discord_id), free_alerts_view),
         ("security-audit", _build_security_audit_embed(config.github_repo_url), None),
         ("jjs-snipes", build_jjs_settings_embed(config.github_repo_url), None),
-        ("download-and-setup", _build_download_embed(config.github_repo_url), None),
+        ("download-and-setup", _build_download_embed(config.github_repo_url, config.owner_discord_id), None),
         ("trade-bot-roadmap", _build_trade_bot_roadmap_embed(), waitlist_view),
         ("pricing-and-upgrades", build_pricing_embed(tiers_data, config.owner_discord_id), upgrade_view),
     ]

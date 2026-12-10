@@ -203,6 +203,8 @@ class LimitedHubBot(commands.Bot):
 
         if not self.expiry_cleanup_loop.is_running():
             self.expiry_cleanup_loop.start()
+        if not self.bump_reminder_loop.is_running():
+            self.bump_reminder_loop.start()
 
     async def on_ready(self) -> None:
         log.info("Discord Hub logged in as %s (ID: %s)", self.user, self.user.id if self.user else "?")
@@ -229,9 +231,49 @@ class LimitedHubBot(commands.Bot):
     async def close(self) -> None:
         if self.expiry_cleanup_loop.is_running():
             self.expiry_cleanup_loop.cancel()
+        if self.bump_reminder_loop.is_running():
+            self.bump_reminder_loop.cancel()
         await self.deals_tailer.stop()
         await self.alert_bridge.stop()
         await super().close()
+
+    @tasks.loop(minutes=120)
+    async def bump_reminder_loop(self) -> None:
+        """
+        100% ToS-compliant 2-hour Disboard / Top.gg / DiscordServers.io bump reminder
+        posted privately in #owner-logs (Discord & Disboard forbid automated self-bot bumping).
+        """
+        ch = self._get_channel_by_name("owner-logs")
+        if ch is None:
+            return
+        embed = discord.Embed(
+            title="📣 Time to Bump Your Server!",
+            description=(
+                "Your 2-hour bump window is ready (manual bumps keep your Disboard & Discord accounts 100% safe):\n"
+                "• **Disboard:** Run `/bump` in your server\n"
+                "• **Top.gg / DiscordServers.io:** Refresh vote/bump when available"
+            ),
+            color=discord.Color.from_rgb(56, 189, 248),
+            timestamp=datetime.now(timezone.utc),
+        )
+        try:
+            await ch.send(
+                content=f"<@{self.config.owner_discord_id}>",
+                embed=embed,
+                allowed_mentions=discord.AllowedMentions(
+                    users=[discord.Object(id=self.config.owner_discord_id)],
+                    roles=False,
+                    everyone=False,
+                ),
+            )
+        except Exception as exc:
+            log.warning("Failed sending bump reminder: %s", exc)
+
+    @bump_reminder_loop.before_loop
+    async def _before_bump_reminder(self) -> None:
+        await self.wait_until_ready()
+        # Wait 2 hours after boot before first reminder so restarts don't spam
+        await asyncio.sleep(7200)
 
     @tasks.loop(hours=1)
     async def expiry_cleanup_loop(self) -> None:
@@ -512,6 +554,21 @@ class LimitedHubBot(commands.Bot):
 
             await interaction.response.send_message(
                 embed=embed,
+                ephemeral=True,
+                allowed_mentions=SAFE_ALLOWED_MENTIONS,
+            )
+
+        @self.tree.command(
+            name="bump_done",
+            description="[Owner Only] Reset the 2-hour Disboard/Top.gg bump reminder timer right after you bump.",
+        )
+        async def bump_done_cmd(interaction: discord.Interaction) -> None:
+            if await _deny_non_owner(interaction):
+                return
+            self.bump_reminder_loop.restart()
+            next_ts = int(datetime.now(timezone.utc).timestamp()) + 7200
+            await interaction.response.send_message(
+                content=f"✅ Bump logged! I'll ping you in `#owner-logs` again <t:{next_ts}:R> (<t:{next_ts}:t>).",
                 ephemeral=True,
                 allowed_mentions=SAFE_ALLOWED_MENTIONS,
             )
