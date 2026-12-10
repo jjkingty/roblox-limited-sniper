@@ -1,7 +1,9 @@
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import json
 import logging
+from pathlib import Path
 import socket
 import time
 from typing import Any, Awaitable, Callable
@@ -211,7 +213,8 @@ class ZeroCookieAlertBridge:
         self._session: aiohttp.ClientSession | None = None
         self._guest_csrf: str = ""
         self._targets: dict[int, PublicTarget] = {}
-        self._catalog_meta_cache: dict[int, dict[str, Any]] = {}
+        self._meta_cache_path: Path = self.config.db_path.parent / "catalog_meta_cache.json"
+        self._catalog_meta_cache: dict[int, dict[str, Any]] = self._load_meta_cache()
         self._price_cooldowns: dict[int, tuple[int, float]] = {}
         self._backoff_until: float = 0.0
         self._429_streak: int = 0
@@ -226,6 +229,30 @@ class ZeroCookieAlertBridge:
     @property
     def target_count(self) -> int:
         return len(self._targets)
+
+    def _load_meta_cache(self) -> dict[int, dict[str, Any]]:
+        try:
+            if not self._meta_cache_path.exists():
+                return {}
+            raw = json.loads(self._meta_cache_path.read_text(encoding="utf-8"))
+            saved_at = float(raw.get("saved_at", 0.0))
+            if (time.time() - saved_at) > 86_400:  # 24h TTL
+                return {}
+            items = raw.get("items", {})
+            return {int(k): v for k, v in items.items() if isinstance(v, dict)}
+        except Exception:
+            return {}
+
+    def _save_meta_cache(self) -> None:
+        try:
+            self._meta_cache_path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "saved_at": time.time(),
+                "items": {str(k): v for k, v in self._catalog_meta_cache.items()},
+            }
+            self._meta_cache_path.write_text(json.dumps(payload), encoding="utf-8")
+        except Exception as exc:
+            log.debug("Failed saving catalog meta cache: %s", exc)
 
     async def start(self) -> None:
         if self._runner_task is not None and not self._runner_task.done():
@@ -358,13 +385,23 @@ class ZeroCookieAlertBridge:
             }
 
         missing_ids = [aid for aid in candidates if aid not in self._catalog_meta_cache]
-        for i in range(0, len(missing_ids), 120):
-            if self._stop_event.is_set():
-                break
-            chunk = missing_ids[i : i + 120]
+        fetched_any = False
+        idx = 0
+        while idx < len(missing_ids) and not self._stop_event.is_set():
+            chunk = missing_ids[idx : idx + 120]
+            if time.monotonic() < self._backoff_until:
+                wait_s = max(1.0, self._backoff_until - time.monotonic())
+                await asyncio.sleep(wait_s)
+                continue
+
             status, data = await self._guest_post_catalog(chunk)
+            if status == 429:
+                wait_s = max(15.0, self._backoff_until - time.monotonic())
+                await asyncio.sleep(wait_s)
+                continue
             if status != 200 or not isinstance(data, dict):
                 raise RuntimeError(f"Guest catalog metadata verification failed (HTTP {status})")
+
             returned = {it["id"]: it for it in data.get("data", []) if "id" in it}
             for aid in chunk:
                 it = returned.get(aid)
@@ -377,8 +414,13 @@ class ZeroCookieAlertBridge:
                     "assetType": int(it["assetType"]) if ok else None,
                     "favoriteCount": int(it.get("favoriteCount") or 0),
                 }
-            if i + 120 < len(missing_ids):
-                await asyncio.sleep(1.5)
+            fetched_any = True
+            idx += 120
+            if idx < len(missing_ids):
+                await asyncio.sleep(3.5)
+
+        if fetched_any:
+            self._save_meta_cache()
 
         valued_list: list[PublicTarget] = []
         unvalued_list: list[PublicTarget] = []

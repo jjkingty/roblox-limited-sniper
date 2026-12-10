@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
-title Roblox Limited Hub — Discord Bot & Zero-Cookie Alert Bridge
+title Roblox Limited Hub - Discord Bot and Zero-Cookie Alert Bridge
 
 :: 1. Ensure .venv exists
 if not exist ".venv\Scripts\python.exe" (
@@ -47,7 +47,7 @@ if not exist ".env" (
 call ".venv\Scripts\activate.bat"
 echo ============================================================================
 echo   Starting Discord Community Hub + Zero-Cookie Deal Alert Bridge
-echo   ^(100%% isolated from your local auto-buyer — Press Ctrl+C to stop^)
+echo   ^(100%% isolated from your local auto-buyer - Press Ctrl+C to stop^)
 echo ============================================================================
 python -u -m discord_hub.bot
 set EXIT_CODE=%ERRORLEVEL%
