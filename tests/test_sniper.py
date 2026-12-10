@@ -199,6 +199,8 @@ class AllowlistFilterTests(unittest.TestCase):
             # Eligible High-demand classic
             "1048037": ["Bighead", "BH", 4400, 4500, 4500, 3, 2, -1, -1, -1],
             # Eligible Normal-demand classic
+            "9254254": ["Rubber Duckie", "Duckie", 9000, 10000, 10000, 2, 2, -1, -1, -1],
+            # Explicitly excluded item (Friendly Fedora) -> MUST BE EXCLUDED
             "241542424": ["Friendly Fedora", "", 5500, 6000, 6000, 2, 2, -1, -1, -1],
             # Projected item -> MUST BE EXCLUDED
             "111111": ["Projected Trap", "", 5000, -1, 5000, 3, 2, 1, -1, -1],
@@ -209,10 +211,12 @@ class AllowlistFilterTests(unittest.TestCase):
         }
         cands, stats = filter_rolimons_candidates(raw, cfg)
         self.assertIn(1048037, cands)
-        self.assertIn(241542424, cands)
+        self.assertIn(9254254, cands)
+        self.assertNotIn(241542424, cands)
         self.assertNotIn(111111, cands)
         self.assertNotIn(222222, cands)
         self.assertNotIn(333333, cands)
+        self.assertEqual(stats["excluded"], 1)
         self.assertEqual(stats["projected"], 1)
         self.assertEqual(stats["demand"], 2)
 

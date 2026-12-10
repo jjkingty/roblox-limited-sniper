@@ -8,7 +8,7 @@ from config import SniperConfig
 
 log = logging.getLogger("sniper.rolimons")
 
-ROLIMONS_ITEM_DETAILS_URL = "https://api.rolimons.com/items/v1/itemdetails"
+ROLIMONS_ITEM_DETAILS_URL = "https://api.rolimons.com/items/v2/itemdetails"
 CATALOG_DETAILS_URL = "https://catalog.roblox.com/v1/catalog/items/details"
 
 ROBLOX_OFFICIAL_CREATOR_ID = 1

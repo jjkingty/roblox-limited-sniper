@@ -70,6 +70,7 @@ class SniperConfig:
         494291269,       # Super Super Happy Face
         2409285794,      # Playful Vampire
         76233968067050,  # Snowflake Eyes
+        241542424,       # Friendly Fedora (historically drops in December)
     )
     liquid_unvalued_ids: tuple[int, ...] = LIQUID_SUB_6K_IDS
 
