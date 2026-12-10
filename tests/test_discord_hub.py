@@ -20,6 +20,12 @@ from discord_hub.config import (
     get_purchasable_tiers,
     load_tiers_config,
 )
+from discord_hub.deals_tailer import (
+    DealsLogTailer,
+    build_jjs_settings_embed,
+    build_jjs_snipe_embed,
+    parse_deals_log_line,
+)
 from discord_hub.storage import HubStorage
 from discord_hub.ui_views import (
     SAFE_ALLOWED_MENTIONS,
@@ -355,6 +361,70 @@ class PermissionsAndSanitizationTests(unittest.TestCase):
                 inter_revoke = DummyInteraction(attacker_id)
                 await commands_by_name["revoke_access"].callback(inter_revoke, victim, tier_choice)
                 self.assertIn("restricted to the server owner", inter_revoke.response.messages[0]["content"])
+
+        asyncio.run(run_case())
+
+
+class DealsTailerTests(unittest.TestCase):
+    def test_parse_deals_log_strips_seller_and_spent_balance(self) -> None:
+        v2_line = (
+            "[2026-12-10 14:15:00] [PURCHASED] Bighead (1048037) | "
+            "listed=3,200 R$ | value=4,500 R$ | rap=4,100 R$ | clean_base=4,100 R$ (-22.0%) | "
+            "7d_sales=95 | total=185.2 ms | spent=3,200/13,500 R$ | https://www.roblox.com/catalog/1048037"
+        )
+        ev = parse_deals_log_line(v2_line)
+        self.assertIsNotNone(ev)
+        assert ev is not None
+        self.assertEqual(ev.mode, "PURCHASED")
+        self.assertEqual(ev.item_name, "Bighead")
+        self.assertEqual(ev.listed_price, 3_200)
+        self.assertEqual(ev.rolimons_value, 4_500)
+        self.assertEqual(ev.rap, 4_100)
+        self.assertAlmostEqual(ev.discount_pct, 22.0)
+
+        emb = build_jjs_snipe_embed(ev)
+        settings_emb = build_jjs_settings_embed("https://github.com/jjkingty/roblox-limited-sniper")
+        emb_str = str(emb.to_dict()).lower()
+        settings_str = str(settings_emb.to_dict()).lower()
+        self.assertNotIn("seller", emb_str)
+        self.assertNotIn("spent", emb_str)
+        for serialized in (emb_str, settings_str):
+            self.assertNotIn("13,500", serialized)
+            self.assertNotIn("warning:-do-not-share", serialized)
+
+        # Session banners and [MISSED] lines are ignored
+        self.assertIsNone(parse_deals_log_line("[2026-12-10 14:00:00] --- Session started | balance=9,999 R$ ---"))
+        self.assertIsNone(parse_deals_log_line("[2026-12-10 14:05:00] [MISSED] Bighead (1048037) at 3,200 R$"))
+
+    def test_tailer_only_emits_new_lines_appended_after_start(self) -> None:
+        async def run_case() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                log_file = Path(tmp) / "deals.log"
+                log_file.write_text(
+                    "[2026-12-09 14:26:14] [DRY RUN] WOULD SNIPE Old Hat (111) | price=1,000 R$ vs baseline=2,000 R$ (-50.0%) | latency=200.0 ms\n",
+                    encoding="utf-8",
+                )
+                seen = []
+
+                async def on_ev(ev) -> None:
+                    seen.append(ev)
+
+                tailer = DealsLogTailer(on_event=on_ev, deals_log_path=log_file, poll_seconds=10.0)
+                await tailer.start()
+                self.assertEqual(await tailer.poll_new_lines(), [])
+
+                with log_file.open("a", encoding="utf-8") as fh:
+                    fh.write(
+                        "[2026-12-10 14:30:00] [DRY RUN] WOULD SNIPE Bighead (1048037) | "
+                        "listed=3,200 R$ | value=4,500 R$ | rap=4,100 R$ | clean_base=4,100 R$ (-22.0%) | "
+                        "detect_latency=190.0 ms | seller=999 | https://www.roblox.com/catalog/1048037\n"
+                    )
+
+                emitted = await tailer.poll_new_lines()
+                self.assertEqual(len(emitted), 1)
+                self.assertEqual(len(seen), 1)
+                self.assertEqual(seen[0].asset_id, 1048037)
+                await tailer.stop()
 
         asyncio.run(run_case())
 

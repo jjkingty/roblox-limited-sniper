@@ -16,6 +16,7 @@ from discord_hub.alert_bridge import (
     build_deal_embed,
 )
 from discord_hub.config import DiscordHubConfig, load_tiers_config
+from discord_hub.deals_tailer import DealsLogTailer, ParsedSnipeEvent, build_jjs_snipe_embed
 from discord_hub.server_setup import run_idempotent_server_setup
 from discord_hub.storage import HubStorage, SubscriptionRecord, TIER_ROLE_MAP
 from discord_hub.ui_views import (
@@ -119,6 +120,7 @@ class LimitedHubBot(commands.Bot):
             free_delay_seconds=self.config.free_alert_delay_seconds,
         )
         self.alert_bridge = ZeroCookieAlertBridge(self.config, self.alert_router)
+        self.deals_tailer = DealsLogTailer(on_event=self._send_jjs_snipe)
         self._register_commands()
 
     def _get_guild(self) -> discord.Guild | None:
@@ -177,6 +179,16 @@ class LimitedHubBot(commands.Bot):
         except Exception as exc:
             log.warning("Failed sending Free alert for %s: %s", alert.name, exc)
 
+    async def _send_jjs_snipe(self, event: ParsedSnipeEvent) -> None:
+        ch = self._get_channel_by_name("jjs-snipes")
+        if ch is None:
+            return
+        embed = build_jjs_snipe_embed(event)
+        try:
+            await ch.send(embed=embed, allowed_mentions=SAFE_ALLOWED_MENTIONS)
+        except Exception as exc:
+            log.warning("Failed sending #jjs-snipes event for %s: %s", event.item_name, exc)
+
     async def setup_hook(self) -> None:
         # Register persistent interactive views so buttons survive bot restarts
         self.add_view(self.upgrade_view)
@@ -202,11 +214,12 @@ class LimitedHubBot(commands.Bot):
         )
         if self.config.feed_enabled:
             await self.alert_bridge.start()
+            await self.deals_tailer.start()
             embed = discord.Embed(
                 title="🟢 Discord Hub & Zero-Cookie Alert Bridge Online",
                 description=(
-                    f"Feed active (`0s` Pro / `{int(self.config.free_alert_delay_seconds)}s` Free delay). "
-                    "Run `/setup_server` if channels haven't been provisioned yet."
+                    f"Feed active (`0s` Pro / `{int(self.config.free_alert_delay_seconds)}s` Free delay) + "
+                    "`#jjs-snipes` live tailer active. Run `/setup_server` if channels haven't been provisioned yet."
                 ),
                 color=discord.Color.from_rgb(34, 197, 94),
                 timestamp=datetime.now(timezone.utc),
@@ -216,6 +229,7 @@ class LimitedHubBot(commands.Bot):
     async def close(self) -> None:
         if self.expiry_cleanup_loop.is_running():
             self.expiry_cleanup_loop.cancel()
+        await self.deals_tailer.stop()
         await self.alert_bridge.stop()
         await super().close()
 

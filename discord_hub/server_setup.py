@@ -5,6 +5,7 @@ from typing import Any
 import discord
 
 from discord_hub.config import DiscordHubConfig
+from discord_hub.deals_tailer import build_jjs_settings_embed
 from discord_hub.storage import HubStorage
 from discord_hub.ui_views import (
     FreeAlertsOptInView,
@@ -41,6 +42,7 @@ CATEGORY_LAYOUT: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
         (
             ("free-deal-alerts", "readonly", "Zero-cookie delayed Classic Limited deal alerts (~90s delay)."),
             ("pro-instant-alerts", "pro_private", "Sniper Pro ONLY — instant 0-second Classic Limited deal alerts."),
+            ("jjs-snipes", "readonly", "Live showcase of JJ's own sniper catches (dry-run & live) + active settings."),
             ("download-and-setup", "readonly", "Download the open-source GitHub sniper & quick .env setup guide."),
             ("sniper-support", "open", "Community help for local sniper setup, .env tuning, and troubleshooting."),
         ),
@@ -322,6 +324,7 @@ async def run_idempotent_server_setup(
     initial_posts: list[tuple[str, discord.Embed, discord.ui.View | None]] = [
         ("welcome-and-rules", _build_welcome_embed(config.github_repo_url), free_alerts_view),
         ("security-audit", _build_security_audit_embed(config.github_repo_url), None),
+        ("jjs-snipes", build_jjs_settings_embed(config.github_repo_url), None),
         ("download-and-setup", _build_download_embed(config.github_repo_url), None),
         ("trade-bot-roadmap", _build_trade_bot_roadmap_embed(), waitlist_view),
         ("pricing-and-upgrades", build_pricing_embed(tiers_data, config.owner_discord_id), upgrade_view),
